@@ -1,3 +1,4 @@
+---
 services:
   postgres:
     build:
@@ -14,10 +15,9 @@ services:
       - PG_MAINTENANCE_WORK_MEM=${PG_MAINTENANCE_WORK_MEM}
       - DB_PREFIX=${DB_PREFIX}
       - DB_RAW_ZONE=${DB_RAW_ZONE}
-      - DB_TRUSTED_ZONE=${DB_TRUSTED_ZONE}
+      - DB_SILVER_ZONE=${DB_SILVER_ZONE}
       - DB_GOLD_ZONE=${DB_GOLD_ZONE}
-      - DB_AGREGATED_ZONE=${DB_AGREGATED_ZONE}
-      - DB_OUTPUT_ZONE=${DB_OUTPUT_ZONE}
+      - DB_MATRICES_ZONE=${DB_MATRICES_ZONE}
     restart: unless-stopped
     networks: [app-network]
   pgadmin:
