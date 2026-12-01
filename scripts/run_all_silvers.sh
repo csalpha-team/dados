@@ -51,11 +51,18 @@ FLOWS=(
 
 mkdir -p logs/silver_run
 SUMMARY=logs/silver_run/_summary.txt
-: > "$SUMMARY"
+DONE=logs/silver_run/_done.txt
+touch "$SUMMARY" "$DONE"
+# RESET=1 recomeca do zero; sem RESET, retoma pulando o que ja passou.
+if [ "${RESET:-0}" = 1 ]; then : > "$SUMMARY"; : > "$DONE"; fi
 
 pass=0
 fail=0
 for mod in "${FLOWS[@]}"; do
+  if grep -qxF "$mod" "$DONE"; then
+    echo "=== $mod ... SKIP (ja PASS)"
+    continue
+  fi
   log="logs/silver_run/${mod//./_}.log"
   echo "=== $mod ==="
   start=$(date +%s)
@@ -63,6 +70,7 @@ for mod in "${FLOWS[@]}"; do
     dur=$(( $(date +%s) - start ))
     echo "  OK  (${dur}s)  -> $log"
     echo "PASS  ${dur}s  $mod" >> "$SUMMARY"
+    echo "$mod" >> "$DONE"
     pass=$((pass+1))
   else
     rc=$?
