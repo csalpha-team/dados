@@ -334,5 +334,5 @@ uv run pytest && uv run pre-commit run --all-files
 
 Estado na entrega: `pytest` 34/34, `pre-commit` passando, `validacao_series`
 com 69.756 linhas em 6 pesquisas, e os dois pacotes de export gerados
-(`gold_export_l1.zip` com 13 arquivos; `gold_export/layer2_new_values.zip` com
+(`gold_export_l1.zip` com 13 arquivos; `gold_export_l2.zip` com
 6).

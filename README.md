@@ -275,12 +275,24 @@ algoritmo.
 
 ## 6. Estratégia de exportação — `dados/export/`
 
-A integração com o algoritmo é feita por um único flow:
+Os flows de export seguem um **contrato de saída único**: cada um grava os
+arquivos descompactados numa pasta na raiz do repo e um zip irmão de mesmo
+nome, com os arquivos na raiz do zip (sem prefixo de diretório).
+
+| Flow                                                             | Pasta              | Zip                   |
+|------------------------------------------------------------------|--------------------|-----------------------|
+| [`dump_gold_l1.py`](./dados/export/dump_gold_l1.py)              | `gold_export_l1/`  | `gold_export_l1.zip`  |
+| [`dump_gold_l2.py`](./dados/export/dump_gold_l2.py)              | `gold_export_l2/`  | `gold_export_l2.zip`  |
+
+`fatores_variacao.json` é publicado nos **dois** pacotes: o `dump_gold_l1.py`
+reaproveita o gerador do `dump_gold_l2.py`, então o arquivo é idêntico em ambos.
+
+A integração com a Layer 2 é feita por
 [`dados/export/dump_gold_l2.py`](./dados/export/dump_gold_l2.py). Ele lê tabelas
 selecionadas da gold via `PostgresETL` e materializa um pacote completo para a
-Layer 2 em `gold_export/layer2_new_values/`. Esse é o contrato padrão: os
-valores monetários de custo, consumo e exportação são publicados como insumo
-para a Layer 2 calcular os coeficientes no contexto de aplicação.
+Layer 2 em `gold_export_l2/`. Esse é o contrato padrão: os valores monetários de
+custo, consumo e exportação são publicados como insumo para a Layer 2 calcular
+os coeficientes no contexto de aplicação.
 
 | Artefato                          | Origem (gold)                                                      | Formato |
 |-----------------------------------|--------------------------------------------------------------------|---------|
@@ -293,14 +305,12 @@ para a Layer 2 calcular os coeficientes no contexto de aplicação.
 
 Comportamento do flow:
 
-1. Cada `export_*` lê a tabela gold correspondente, transforma para o
+1. O diretório de saída é limpo dos arquivos que o próprio flow gera.
+2. Cada `export_*` lê a tabela gold correspondente, transforma para o
    formato esperado pelo algoritmo (CSV achatado, dicionário por ano,
-   etc.) e grava em `gold_export/layer2_new_values/`.
-2. Arquivos exógenos já presentes no diretório de pacote (os três
-   `*_incidence.json` e o `l2_input_schemas_examples.md`) são **preservados** —
-   o flow não os recalcula, apenas os empacota.
-3. `bundle_zip()` compacta o pacote em
-   `gold_export/layer2_new_values.zip`.
+   etc.) e grava em `gold_export_l2/`.
+3. `bundle_zip()` compacta tudo que estiver no diretório em
+   `gold_export_l2.zip`, flat.
 
 Observação metodológica: `cost_values.csv` e `consumption_values.csv` publicam
 `valor`, não `coeff`. A Layer 2 consome esses valores monetários e calcula os
