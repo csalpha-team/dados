@@ -9,6 +9,7 @@ package under ``gold_export/layer2_new_values/``:
 - ``export_coefficients.json``      (br_coeficientes_exportacao.preparacao_camada_exportacao)
 - ``income_productivity.json``      (br_coeficientes_renda.renda_produtividade)
 - ``income_salary.json``            (br_coeficientes_renda.renda_salario)
+- ``fatores_variacao.json``         (pa_indexadores_salarios_producao_rural.fatores_variacao)
 
 The three ``*_incidence.json`` files and ``l2_input_schemas_examples.md``
 already living in the output directory are exogenous configuration — this flow
@@ -49,6 +50,7 @@ GENERATED_FILES = {
     "export_coefficients.json",
     "income_productivity.json",
     "income_salary.json",
+    "fatores_variacao.json",
 }
 
 
@@ -181,6 +183,33 @@ def export_income_salary(output_dir: Path | None = None) -> Path:
     return out
 
 
+def export_fatores_variacao(output_dir: Path | None = None) -> Path:
+    """Remonta ``{regiao: {ano: {produto: ...}}}`` a partir da gold.
+
+    A gold guarda uma linha por regiao com o documento da regiao na coluna
+    ``JSONB`` ``fatores``; aqui so se junta as linhas num unico objeto. As
+    chaves de regiao saem com a grafia do diretorio do projeto (acentuada, por
+    extenso), que e a mesma emitida pelo notebook de origem.
+    """
+    output_dir = OUTPUT_DIR if output_dir is None else output_dir
+    df = _read(
+        "pa_indexadores_salarios_producao_rural",
+        "SELECT regiao_integracao, fatores "
+        "FROM pa_indexadores_salarios_producao_rural.fatores_variacao "
+        "ORDER BY regiao_integracao",
+    )
+    payload = {
+        r["regiao_integracao"]: (
+            json.loads(r["fatores"]) if isinstance(r["fatores"], str) else r["fatores"]
+        )
+        for _, r in df.iterrows()
+    }
+    out = output_dir / "fatores_variacao.json"
+    _write_json(out, payload)
+    log.info("export.fatores_variacao", regioes=len(payload), path=str(out))
+    return out
+
+
 GENERATORS = (
     export_cost_values,
     export_consumption_values,
@@ -188,6 +217,7 @@ GENERATORS = (
     export_export_coefficients,
     export_income_productivity,
     export_income_salary,
+    export_fatores_variacao,
 )
 
 

@@ -42,6 +42,7 @@ FLOWS=(
   dados.gold.br_coeficientes_exportacao.preparacao_camada_exportacao
   dados.gold.br_coeficientes_investimento.preparacao_camada_investimento
   dados.gold.br_coeficientes_renda.preparacao_camada_renda
+  dados.gold.pa_indexadores_salarios_producao_rural.fatores_variacao
 )
 
 mkdir -p logs/gold_run

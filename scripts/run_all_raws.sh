@@ -42,7 +42,9 @@ FLOWS=(
   dados.raw.br_ibge_pof.tbl_2393
   dados.raw.br_ibge_pof.tbl_6715_2018
   dados.raw.br_ibge_pof.tbl_6970
+  dados.raw.br_csalpha_diretorios_brasil.produtos_industria_beneficiamento
   dados.raw.pa_rf_rais.up_rais
+  dados.raw.pa_rf_rais.fatores_variacao
 )
 
 SUMMARY=logs/raw_run/_summary.txt

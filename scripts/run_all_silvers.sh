@@ -42,7 +42,9 @@ FLOWS=(
   dados.silver.al_ibge_ppm.efetivo_rebanhos
   dados.silver.al_ibge_ppm.producao_origem_animal
   dados.silver.al_ibge_ppm.producao_aquicultura
+  dados.silver.br_csalpha_diretorios_brasil.produtos_industria_beneficiamento
   dados.silver.pa_rf_rais.up_rais
+  dados.silver.pa_rf_rais.fatores_variacao
   dados.silver.br_ibge_pof.tbl_2393
   dados.silver.br_ibge_pof.tbl_6970
 )
