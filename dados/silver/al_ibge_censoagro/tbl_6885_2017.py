@@ -50,6 +50,19 @@ def transform(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["tipo_agricultura"] = df["tipo_agricultura"].map(TIPO_AGRICULTURA_2017)
 
+    # As colunas de quantidade tambem carregam os sentinelas do IBGE ('-', '...',
+    # 'X'). Precisam ser limpas ANTES das colunas de pessoal ocupado, porque
+    # servem de div_column na imputacao do 'X'.
+    df = fix_ibge_digits(
+        df,
+        [
+            "quantidade_total_estabecimentos",
+            "quantidade_estabecimentos_pessoal_ocupado_familia",
+            "quantidade_estabecimentos_pessoal_ocupado_fora_familia",
+        ],
+        PK_COLS,
+    )
+
     df = fix_ibge_digits(
         df,
         ["pessoal_total_ocupado"],
