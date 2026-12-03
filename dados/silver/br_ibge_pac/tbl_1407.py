@@ -21,6 +21,8 @@ from dados.utils.pydantic_postgres import pydantic_to_postgres_columns
 load_dotenv()
 
 DATASET_ID = "br_ibge_pac"
+# A raw da PAC aterrissa no schema al_ibge_pac (ver dados/raw/al_ibge_pac/).
+RAW_DATASET_ID = "al_ibge_pac"
 ZONE = "silver"
 TABLE = "tbl_1407"
 
@@ -48,14 +50,14 @@ def extract() -> pd.DataFrame:
             nome_categoria_regiao,
             CAST(ano AS INTEGER) AS ano,
             valor
-        FROM {DATASET_ID}.{TABLE}
+        FROM {RAW_DATASET_ID}.{TABLE}
     """
     with PostgresETL(
         host="localhost",
         database=os.getenv("DB_RAW_ZONE"),
         user=os.getenv("POSTGRES_USER"),
         password=os.getenv("POSTGRES_PASSWORD"),
-        schema=DATASET_ID,
+        schema=RAW_DATASET_ID,
     ) as db:
         return db.download_data(query)
 

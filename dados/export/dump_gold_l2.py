@@ -1,7 +1,7 @@
 """Export the gold tables that feed the downstream Layer 2 algorithm.
 
 Reads the gold zone via :class:`PostgresETL` and materialises the Layer 2
-package under ``gold_export/layer2_new_values/``:
+package under ``gold_export_l2/``:
 
 - ``cost_values.csv``               (pa_coeficientes_custo.preparacao_camada_custo)
 - ``consumption_values.csv``        (br_coeficientes_consumo.preparacao_camada_consumo)
@@ -11,10 +11,10 @@ package under ``gold_export/layer2_new_values/``:
 - ``income_salary.json``            (br_coeficientes_renda.renda_salario)
 - ``rural_employment_technical_coefficients.csv``
   (pa_coeficientes_emprego_rural.censo_2017_grupo_atividade)
+- ``fatores_variacao.json``         (pa_indexadores_salarios_producao_rural.fatores_variacao)
 
-The three ``*_incidence.json`` files and ``l2_input_schemas_examples.md``
-already living in the output directory are exogenous configuration — this flow
-leaves them in place and packages them as-is into the final zip.
+``bundle_zip()`` packages whatever ends up in the directory into
+``gold_export_l2.zip``, flat (no directory prefix inside the archive).
 """
 
 from __future__ import annotations
@@ -34,13 +34,12 @@ from dados.utils.logging import get_logger
 
 load_dotenv()
 
-DATASET_ID = "gold_export"
+DATASET_ID = "gold_export_l2"
 ZONE = "export"
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-OUTPUT_ROOT = REPO_ROOT / "gold_export"
-OUTPUT_DIR = OUTPUT_ROOT / "layer2_new_values"
-ZIP_PATH = OUTPUT_ROOT / "layer2_new_values.zip"
+OUTPUT_DIR = REPO_ROOT / "gold_export_l2"
+ZIP_PATH = REPO_ROOT / "gold_export_l2.zip"
 
 log = get_logger(dataset_id=DATASET_ID, zone=ZONE)
 
@@ -52,6 +51,7 @@ GENERATED_FILES = {
     "income_productivity.json",
     "income_salary.json",
     "rural_employment_technical_coefficients.csv",
+    "fatores_variacao.json",
 }
 
 
@@ -81,6 +81,9 @@ def export_cost_values(output_dir: Path | None = None) -> Path:
     output_dir = OUTPUT_DIR if output_dir is None else output_dir
     df = _read(
         "pa_coeficientes_custo",
+        # O gold materializa ``valor`` (ver o model pydantic
+        # PaCoeficientesCustoPreparacaoCamadaCusto), e o CSV da Layer 2 publica
+        # valores monetarios, nao coeficientes. Sem alias.
         "SELECT ano, nome_regiao_integracao, tipo_coeff, valor "
         "FROM pa_coeficientes_custo.preparacao_camada_custo",
     )
@@ -94,6 +97,7 @@ def export_consumption_values(output_dir: Path | None = None) -> Path:
     output_dir = OUTPUT_DIR if output_dir is None else output_dir
     df = _read(
         "br_coeficientes_consumo",
+        # Mesmo caso de cost_values: o gold materializa ``valor``.
         "SELECT ano, coeff_key, valor "
         "FROM br_coeficientes_consumo.preparacao_camada_consumo",
     )
@@ -197,6 +201,30 @@ def export_rural_employment_technical_coefficients(
     out = output_dir / "rural_employment_technical_coefficients.csv"
     df.to_csv(out, index=False, encoding="utf-8")
     log.info("export.rural_employment_technical_coefficients", rows=len(df), path=str(out))
+def export_fatores_variacao(output_dir: Path | None = None) -> Path:
+    """Remonta ``{regiao: {ano: {produto: ...}}}`` a partir da gold.
+
+    A gold guarda uma linha por regiao com o documento da regiao na coluna
+    ``JSONB`` ``fatores``; aqui so se junta as linhas num unico objeto. As
+    chaves de regiao saem com a grafia do diretorio do projeto (acentuada, por
+    extenso), que e a mesma emitida pelo notebook de origem.
+    """
+    output_dir = OUTPUT_DIR if output_dir is None else output_dir
+    df = _read(
+        "pa_indexadores_salarios_producao_rural",
+        "SELECT regiao_integracao, fatores "
+        "FROM pa_indexadores_salarios_producao_rural.fatores_variacao "
+        "ORDER BY regiao_integracao",
+    )
+    payload = {
+        r["regiao_integracao"]: (
+            json.loads(r["fatores"]) if isinstance(r["fatores"], str) else r["fatores"]
+        )
+        for _, r in df.iterrows()
+    }
+    out = output_dir / "fatores_variacao.json"
+    _write_json(out, payload)
+    log.info("export.fatores_variacao", regioes=len(payload), path=str(out))
     return out
 
 
@@ -208,6 +236,7 @@ GENERATORS = (
     export_income_productivity,
     export_income_salary,
     export_rural_employment_technical_coefficients,
+    export_fatores_variacao,
 )
 
 
@@ -223,7 +252,7 @@ def bundle_zip(output_dir: Path | None = None, zip_path: Path | None = None) -> 
     )
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for f in files:
-            zf.write(f, arcname=f"gold_export/{output_dir.name}/{f.name}")
+            zf.write(f, arcname=f.name)
     log.info("export.zip", files=len(files), path=str(zip_path))
     return zip_path
 
@@ -253,8 +282,7 @@ def _run_package(
 
 
 def flow() -> None:
-    log.info("flow.start", output_root=str(OUTPUT_ROOT))
-    OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
+    log.info("flow.start", output_dir=str(OUTPUT_DIR))
     try:
         _run_package(OUTPUT_DIR, ZIP_PATH, GENERATORS)
     except Exception as exc:

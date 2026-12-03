@@ -28,3 +28,24 @@ class RegioesIntegracao(BaseModel):
         description="Pará integration region (RI) the municipality belongs to",
         json_schema_extra={"unit": "code"},
     )
+
+
+class ProdutosIndustriaBeneficiamento(BaseModel):
+    """Produto CSAlpha → subclasse CNAE 2.0 da indústria que o beneficia.
+
+    Mapa de referência (``AFIndustBenef``) usado na gold para somar os
+    indicadores da RAIS por produto. Um produto pode apontar para mais de uma
+    subclasse, e a mesma subclasse serve a vários produtos — a chave é o par.
+    """
+
+    produto: str = Field(
+        description="Nome do produto no vocabulário CSAlpha (sem acento, CamelCase)",
+        json_schema_extra={"unit": "code"},
+    )
+    cnae_2_subclasse: str = Field(
+        description=(
+            "Subclasse CNAE 2.0 de 7 dígitos da indústria de beneficiamento "
+            "associada ao produto"
+        ),
+        json_schema_extra={"unit": "code"},
+    )

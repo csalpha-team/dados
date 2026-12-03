@@ -10,7 +10,9 @@ from unittest.mock import patch
 
 import pandas as pd
 
-sys.modules.setdefault("dotenv", types.SimpleNamespace(load_dotenv=lambda *a, **k: None))
+sys.modules.setdefault(
+    "dotenv", types.SimpleNamespace(load_dotenv=lambda *a, **k: None)
+)
 sys.modules.setdefault(
     "loguru",
     types.SimpleNamespace(
@@ -21,7 +23,7 @@ sys.modules.setdefault(
                 info=lambda *a, **k: None,
                 error=lambda *a, **k: None,
                 exception=lambda *a, **k: None,
-            )
+            ),
         )
     ),
 )
@@ -122,9 +124,9 @@ class GoldExportL2Tests(unittest.TestCase):
 
     def test_bundle_zip_scopes_files_to_package_directory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            output_dir = Path(tmp) / "layer2_new_values"
+            output_dir = Path(tmp) / "gold_export_l2"
             output_dir.mkdir()
-            zip_path = Path(tmp) / "layer2_new_values.zip"
+            zip_path = Path(tmp) / "gold_export_l2.zip"
             (output_dir / "cost_values.csv").write_text(
                 "ano,tipo_coeff,valor\n",
                 encoding="utf-8",
@@ -136,7 +138,7 @@ class GoldExportL2Tests(unittest.TestCase):
             with zipfile.ZipFile(out) as zf:
                 names = zf.namelist()
 
-        self.assertEqual(names, ["gold_export/layer2_new_values/cost_values.csv"])
+        self.assertEqual(names, ["cost_values.csv"])
 
 
 if __name__ == "__main__":
