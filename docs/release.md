@@ -130,6 +130,21 @@ mensagem diz qual asset, o que foi achado e como corrigir.
 Documentação não impede; impede quem lê. Por isso a conferência vive no portão,
 ao lado da que recusa sha256 divergente.
 
+### Antes de cortar a tag: escrever o que mudou
+
+As notas têm uma seção *"O que mudou"* que o template **não sabe preencher
+sozinho** — ela sai como `[PREENCHER: o que mudou]`. O texto vive num arquivo
+versionado, nomeado pela tag com `/` trocado por `-`:
+
+```
+docs/release-notes/dados-v2026.1.md
+docs/release-notes/dump-v2026.1.md
+```
+
+O arquivo entra no PR `main` → `release`, junto com o resto, e é lido por quem
+aprova (**R4.6**). Sem ele, o portão recusa e o release não sai — ver
+`docs/release-notes/README.md`.
+
 ### 2. No CI, disparado pela tag
 
 `.github/workflows/release.yml` roda com `uv` (a versão do Python vem do
@@ -139,8 +154,12 @@ ao lado da que recusa sha256 divergente.
    alto e o release continua rascunho**;
 2. recusa asset que chegou sem atestação, e asset afirmado que não chegou;
 3. calcula o `SHA256SUMS` (formato coreutils, conferível com `sha256sum -c`);
-4. gera o `coverage.json` e as notas;
+4. gera o `coverage.json` e as notas — e **recusa notas que ainda tenham
+   `[PREENCHER:`**, com o mesmo código 1 do sha256 divergente;
 5. só então tira o rascunho do rascunho.
+
+O item 4 é cicatriz: o `dados/v2026.0` saiu com `- [PREENCHER: o que mudou]` nas
+notas (dados#49). O portão olhava os bytes e não o texto que publicava.
 
 ## O manifesto de cobertura
 

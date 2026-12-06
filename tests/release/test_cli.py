@@ -104,3 +104,70 @@ def test_verify_e_idempotente_depois_de_gerar_tudo(dist: Path):
     )
 
     assert main(["verify", "--release", "dados/v2026.0", "--dir", str(dist)]) == 0
+
+
+# --- notes: o portão irmão do verify (dados#49) -------------------------
+
+
+def test_notes_sai_1_com_placeholder(capsys):
+    codigo = main(["notes", "--release", "dados/v2026.0", "--commit", "abc1234"])
+    assert codigo == 1
+    assert "PREENCHER" in capsys.readouterr().err
+
+
+def test_notes_com_placeholder_nao_escreve_o_arquivo(tmp_path: Path):
+    """Falha alto e não deixa meio-arquivo para o passo seguinte publicar."""
+    out = tmp_path / "RELEASE_NOTES.md"
+    codigo = main(
+        [
+            "notes",
+            "--release",
+            "dados/v2026.0",
+            "--commit",
+            "abc1234",
+            "--out",
+            str(out),
+        ]
+    )
+    assert codigo == 1
+    assert not out.exists()
+
+
+def test_notes_passa_com_mudanca(tmp_path: Path):
+    out = tmp_path / "RELEASE_NOTES.md"
+    codigo = main(
+        [
+            "notes",
+            "--release",
+            "dados/v2026.0",
+            "--commit",
+            "abc1234",
+            "--mudanca",
+            "PAM e PEVS vão a 2025",
+            "--out",
+            str(out),
+        ]
+    )
+    assert codigo == 0
+    assert "PAM e PEVS vão a 2025" in out.read_text(encoding="utf-8")
+
+
+def test_notes_le_a_secao_de_um_arquivo(tmp_path: Path):
+    fonte = tmp_path / "mudancas.md"
+    fonte.write_text("Séries anuais a 2025 (#31).", encoding="utf-8")
+    out = tmp_path / "RELEASE_NOTES.md"
+    codigo = main(
+        [
+            "notes",
+            "--release",
+            "dados/v2026.0",
+            "--commit",
+            "abc1234",
+            "--mudancas-de",
+            str(fonte),
+            "--out",
+            str(out),
+        ]
+    )
+    assert codigo == 0
+    assert "Séries anuais a 2025 (#31)." in out.read_text(encoding="utf-8")
