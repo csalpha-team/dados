@@ -94,7 +94,9 @@ class GoldExportL2Tests(unittest.TestCase):
         self.assertTrue(any("renda_produtividade" in q for q in queries))
         self.assertTrue(any("renda_salario" in q for q in queries))
 
-    def test_rural_employment_coefficients_export_preserves_all_dimensions(self) -> None:
+    def test_rural_employment_coefficients_export_preserves_all_dimensions(
+        self,
+    ) -> None:
         source = pd.DataFrame(
             {
                 "ano": [2017],

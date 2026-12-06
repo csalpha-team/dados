@@ -200,7 +200,11 @@ def export_rural_employment_technical_coefficients(
     )
     out = output_dir / "rural_employment_technical_coefficients.csv"
     df.to_csv(out, index=False, encoding="utf-8")
-    log.info("export.rural_employment_technical_coefficients", rows=len(df), path=str(out))
+    log.info(
+        "export.rural_employment_technical_coefficients", rows=len(df), path=str(out)
+    )
+
+
 def export_fatores_variacao(output_dir: Path | None = None) -> Path:
     """Remonta ``{regiao: {ano: {produto: ...}}}`` a partir da gold.
 

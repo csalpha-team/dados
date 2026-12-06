@@ -78,10 +78,14 @@ def _to_decimal(value: object) -> Decimal | None:
     try:
         return Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError) as exc:
-        raise ValueError(f"Invalid numeric value for technical coefficient: {value!r}") from exc
+        raise ValueError(
+            f"Invalid numeric value for technical coefficient: {value!r}"
+        ) from exc
 
 
-def transform(pessoal_ocupado: pd.DataFrame, valor_producao: pd.DataFrame) -> pd.DataFrame:
+def transform(
+    pessoal_ocupado: pd.DataFrame, valor_producao: pd.DataFrame
+) -> pd.DataFrame:
     for name, df in {
         "pessoal_ocupado": pessoal_ocupado,
         "valor_producao": valor_producao,
