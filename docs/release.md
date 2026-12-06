@@ -28,7 +28,7 @@ uv run python -m dados.export.dump_gold_l2
 mkdir -p dist && cp gold_export_l1.zip gold_export_l2.zip dist/
 
 # atestação R6.1 — calcula o sha256 e afirma quem produziu
-uv run python -m dados.release.cli attest \
+uv run --no-project python -m dados.release.cli attest \
   --release dados/v2026.0 --dir dist --author "Seu Nome"
 
 # cria o release como RASCUNHO, com os assets e a atestação
@@ -41,7 +41,8 @@ O dump completo vai no release irmão `dump/v2026.0`, **cortado no mesmo ato**
 
 ### 2. No CI, disparado pela tag
 
-`.github/workflows/release.yml` baixa os assets do rascunho e:
+`.github/workflows/release.yml` roda com `uv` (a versão do Python vem do
+`.python-version`), baixa os assets do rascunho e:
 
 1. recalcula o sha256 de cada um e compara com o afirmado — **divergência falha
    alto e o release continua rascunho**;
@@ -67,7 +68,7 @@ um portão que afirma "`min(ano)` não cai" mente quando o IBGE revisa uma séri
 Nunca se apaga nem se reescreve (**R3.3**). Marca-se:
 
 ```bash
-uv run python -m dados.release.cli notes \
+uv run --no-project python -m dados.release.cli notes \
   --release dados/v2026.0 --commit <sha> \
   --substituido-por dados/v2026.1 --motivo "IBGE revisou a PAM 2024" \
   --out notes.md

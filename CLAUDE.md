@@ -7,10 +7,10 @@ Repository: zone-based data pipeline (raw → silver → gold) on PostgreSQL. Py
 - **Strict layering: raw → silver → gold.** No gold → gold, no gold → raw. Downstream zones consume only the layer directly above.
 - **Silver and gold tables require a pydantic schema** at `dados/<zone>/<dataset_id>/models.py`. Every field carries `description`, Python type, and `unit`.
 - **All logs use `get_logger`** from `dados/utils/logging.py`. No `print`, no stdlib `logging`.
-  - *Exceção, uma só:* `dados/release/` é **stdlib pura** e escreve em stdout. O job que
-    confere a integridade de um release roda num contêiner pelado, e `uv sync` traria
-    `pyodbc` e `basedosdados` junto. Um release não pode deixar de ser conferido porque
-    uma dependência de banco não compilou. Ver `docs/release.md`.
+  - *Exceção, uma só:* `dados/release/` é **stdlib pura** e escreve em stdout. O job de
+    release roda `uv run --no-project`, sem sincronizar o ambiente do ETL — `uv sync`
+    traria `pyodbc` e `basedosdados` junto. Um release não pode deixar de ser conferido
+    porque uma dependência de banco não compilou. Ver `docs/release.md`.
 - **All Postgres calls use `PostgresETL`** from `dados/raw/utils/postgres_interactions.py`.
 
 ## For any refactor or new dataset work

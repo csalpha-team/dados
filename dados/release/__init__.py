@@ -21,10 +21,10 @@ Somente biblioteca padrão
 -------------------------
 Este pacote **não importa nada fora da stdlib**, e é a única parte do
 repositório que escapa da regra "todo log passa por ``get_logger``" do
-``CLAUDE.md``. O motivo é de propósito: o job que confere integridade roda num
-contêiner pelado, e `uv sync` traria `pyodbc`, `basedosdados` e o resto do
-ambiente de ETL. Fazer a verificação de integridade depender da instalação
-completa do pipeline de dados é exatamente o acoplamento que ela existe para
-não ter — um release não pode deixar de ser conferido porque uma dependência de
-banco não compilou.
+``CLAUDE.md``. O motivo é de propósito: o job de release roda
+``uv run --no-project``, sem sincronizar o ambiente do ETL — ``uv sync`` traria
+``pyodbc``, ``basedosdados`` e o resto junto. Fazer a verificação de
+integridade depender da instalação completa do pipeline de dados é exatamente o
+acoplamento que ela existe para não ter: um release não pode deixar de ser
+conferido porque uma dependência de banco não compilou.
 """

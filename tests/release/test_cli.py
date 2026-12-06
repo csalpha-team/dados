@@ -79,3 +79,28 @@ def test_atestacao_nao_atesta_a_si_mesma(dist: Path):
     main(["attest", "--release", "dados/v2026.0", "--dir", str(dist), "--author", "F"])
     doc = json.loads((dist / attestation.ATTESTATION_NAME).read_text(encoding="utf-8"))
     assert {a["name"] for a in doc["assets"]} == {"gold_export_l1.zip"}
+
+
+def test_verify_e_idempotente_depois_de_gerar_tudo(dist: Path):
+    """Rodar o job duas vezes não pode acusar o que ele mesmo produziu.
+
+    `coverage.json`, `SHA256SUMS` e `RELEASE_NOTES.md` não são assets
+    atestados; se `verify` não os ignorasse, a segunda execução falharia com
+    "chegou sem atestação" — um portão que recusa o próprio trabalho.
+    """
+    main(["attest", "--release", "dados/v2026.0", "--dir", str(dist), "--author", "F"])
+    assert main(["verify", "--release", "dados/v2026.0", "--dir", str(dist)]) == 0
+    assert main(["coverage", "--release", "dados/v2026.0", "--dir", str(dist)]) == 0
+    main(
+        [
+            "notes",
+            "--release",
+            "dados/v2026.0",
+            "--commit",
+            "abc1234",
+            "--out",
+            str(dist / "RELEASE_NOTES.md"),
+        ]
+    )
+
+    assert main(["verify", "--release", "dados/v2026.0", "--dir", str(dist)]) == 0

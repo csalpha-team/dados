@@ -116,12 +116,19 @@ def load(path: Path) -> dict:
     return doc
 
 
-def verify(attestation: dict, directory: Path) -> list[Asset]:
+def verify(
+    attestation: dict, directory: Path, ignorar: frozenset[str] | set[str] = frozenset()
+) -> list[Asset]:
     """Confere o sha256 afirmado contra os bytes em ``directory``.
 
     Recusa, nesta ordem: asset afirmado que não chegou; sha256 divergente; e
     asset recebido que **ninguém** afirmou — o último fecha a porta de anexar
     bytes a um release sem passar pela atestação.
+
+    ``ignorar`` são os arquivos que o próprio ferramental gera e que portanto
+    não são assets atestados. Quem chama diz quais são: o conjunto cresce com
+    o ferramental, e deixar essa lista aqui faria ``verify`` recusar um
+    artefato novo até alguém lembrar de atualizá-la nos dois lugares.
     """
     afirmados = [Asset.from_dict(a) for a in attestation["assets"]]
     problemas: list[str] = []
@@ -147,7 +154,7 @@ def verify(attestation: dict, directory: Path) -> list[Asset]:
             )
 
     nomes = {a.name for a in afirmados}
-    ignorados = {ATTESTATION_NAME, SHA256SUMS_NAME}
+    ignorados = {ATTESTATION_NAME, SHA256SUMS_NAME} | set(ignorar)
     for recebido in sorted(directory.iterdir()):
         if recebido.is_file() and recebido.name not in nomes | ignorados:
             problemas.append(f"{recebido.name}: chegou sem atestação (R6.1)")

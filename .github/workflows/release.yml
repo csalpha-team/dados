@@ -13,8 +13,11 @@
 # Divergência falha alto e o release continua rascunho — ninguém baixa bytes
 # que não foram conferidos.
 #
-# Sem `uv sync`: `dados/release/` é stdlib pura, de propósito. A conferência de
-# integridade não pode depender de `pyodbc` compilar.
+# `uv run --no-project`: `dados/release/` é stdlib pura, de propósito, então o
+# job não sincroniza o ambiente do ETL — `uv sync` traria `pyodbc` e
+# `basedosdados` junto. A conferência de integridade não pode deixar de rodar
+# porque uma dependência de banco não compilou. A versão do Python vem do
+# `.python-version` do repositório; o job não a repete.
 name: release
 on:
   push:
@@ -26,9 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
         with:
-          python-version: '3.10'
+          version: 0.11.2
       - name: Identificar a tag
         id: tag
         run: echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
@@ -42,18 +46,18 @@ jobs:
           ls -la dist
       - name: Conferir a atestação e calcular o SHA256SUMS (R6.1)
         run: |
-          python -m dados.release.cli verify \
+          uv run --no-project python -m dados.release.cli verify \
             --release "${{ steps.tag.outputs.name }}" \
             --dir dist
       - name: Gerar o manifesto de cobertura
         run: |
-          python -m dados.release.cli coverage \
+          uv run --no-project python -m dados.release.cli coverage \
             --release "${{ steps.tag.outputs.name }}" \
             --dir dist
           cat dist/coverage.json
       - name: Gerar as notas de release
         run: |
-          python -m dados.release.cli notes \
+          uv run --no-project python -m dados.release.cli notes \
             --release "${{ steps.tag.outputs.name }}" \
             --commit "${GITHUB_SHA}" \
             --out dist/RELEASE_NOTES.md

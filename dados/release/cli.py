@@ -1,9 +1,9 @@
-"""CLI do release. Somente stdlib — roda em contêiner pelado.
+"""CLI do release. Somente stdlib — roda sem sincronizar o ambiente do ETL.
 
-    python -m dados.release.cli attest   --release dados/v2026.0 --dir dist --author "Nome"
-    python -m dados.release.cli verify   --release dados/v2026.0 --dir dist
-    python -m dados.release.cli coverage --release dados/v2026.0 --dir dist
-    python -m dados.release.cli notes    --release dados/v2026.0 --commit <sha>
+    uv run --no-project python -m dados.release.cli attest   --release dados/v2026.0 --dir dist --author "Nome"
+    uv run --no-project python -m dados.release.cli verify   --release dados/v2026.0 --dir dist
+    uv run --no-project python -m dados.release.cli coverage --release dados/v2026.0 --dir dist
+    uv run --no-project python -m dados.release.cli notes    --release dados/v2026.0 --commit <sha>
 
 ``verify`` sai com **código 1** e diz *qual* asset divergiu e em quê. É o portão
 de R6.1: o workflow para aí e o release não é publicado.
@@ -19,10 +19,14 @@ from pathlib import Path
 from dados.release import attestation, coverage, notes
 
 #: Arquivos que o próprio ferramental gera — nunca são assets atestados.
+#: ``verify`` precisa ignorá-los, ou rodar o job duas vezes acusaria de
+#: "chegou sem atestação" justamente o que o job anterior produziu.
+NOTAS_NAME = "RELEASE_NOTES.md"
 GERADOS = {
     attestation.ATTESTATION_NAME,
     attestation.SHA256SUMS_NAME,
     coverage.COVERAGE_NAME,
+    NOTAS_NAME,
 }
 
 
@@ -55,7 +59,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     directory = Path(args.dir)
     try:
         doc = attestation.load(directory / attestation.ATTESTATION_NAME)
-        assets = attestation.verify(doc, directory)
+        assets = attestation.verify(doc, directory, ignorar=GERADOS)
     except attestation.AttestationError as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 1
