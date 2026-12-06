@@ -7,6 +7,11 @@
 
 ``verify`` sai com **código 1** e diz *qual* asset divergiu e em quê. É o portão
 de R6.1: o workflow para aí e o release não é publicado.
+
+``notes`` tem o portão irmão (dados#49): sai com **código 1** se o texto ainda
+contiver ``[PREENCHER:``. Um placeholder já atravessou até as notas de um
+release público uma vez; as notas se editam, mas o portão é que devia ter
+olhado.
 """
 
 from __future__ import annotations
@@ -97,16 +102,30 @@ def cmd_coverage(args: argparse.Namespace) -> int:
 
 
 def cmd_notes(args: argparse.Namespace) -> int:
+    if args.mudancas_de == "-":
+        mudancas_texto = sys.stdin.read()
+    elif args.mudancas_de:
+        mudancas_texto = Path(args.mudancas_de).read_text(encoding="utf-8")
+    else:
+        mudancas_texto = None
+
     texto = notes.render(
         args.release,
         args.commit,
         dump_release=args.dump_release,
         white_paper=args.white_paper,
+        mudancas=args.mudanca or None,
+        mudancas_texto=mudancas_texto,
         acumulado_desde=args.acumulado_desde,
         substitui=args.substitui,
         substituido_por=args.substituido_por,
         motivo_substituicao=args.motivo,
     )
+    try:
+        notes.recusa_placeholder(texto)
+    except ValueError as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
+        return 1
     if args.out:
         _escreve(Path(args.out), texto)
     else:
@@ -140,6 +159,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--commit", required=True)
     p.add_argument("--dump-release", default=None)
     p.add_argument("--white-paper", default=notes.WHITE_PAPER_PENDENTE)
+    p.add_argument(
+        "--mudanca",
+        action="append",
+        default=[],
+        help="um item de 'o que mudou'; repita para vários",
+    )
+    p.add_argument(
+        "--mudancas-de",
+        default=None,
+        help="arquivo com a seção 'o que mudou' já escrita ('-' lê da entrada padrão)",
+    )
     p.add_argument("--acumulado-desde", default=None)
     p.add_argument("--substitui", default=None)
     p.add_argument("--substituido-por", default=None)

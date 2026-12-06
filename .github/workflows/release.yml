@@ -91,14 +91,25 @@ jobs:
       - name: Gerar as notas de release
         env:
           IRMAO: ${{ steps.irmao.outputs.ref }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
           if [ -n "$IRMAO" ]; then
             set -- --dump-release "$IRMAO"
           else
             set --
           fi
+          # "O que mudou" vem de um arquivo versionado no commit do release
+          # (dados#49), escrito por quem promove e revisto no PR main -> release.
+          # Nao vem do corpo do rascunho: o passo seguinte sobrescreve esse
+          # corpo, e uma reexecucao do job realimentaria as proprias notas.
+          FONTE="docs/release-notes/$(echo "$TAG" | tr '/' '-').md"
+          if [ -f "$FONTE" ]; then
+            set -- "$@" --mudancas-de "$FONTE"
+          else
+            echo "::warning::$FONTE nao existe; as notas vao falhar no portao do placeholder"
+          fi
           uv run --no-project python -m dados.release.cli notes \
-            --release "${{ steps.tag.outputs.name }}" \
+            --release "$TAG" \
             --commit "${GITHUB_SHA}" \
             "$@" \
             --out dist/RELEASE_NOTES.md
