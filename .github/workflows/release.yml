@@ -76,11 +76,31 @@ jobs:
             --release "${{ steps.tag.outputs.name }}" \
             --dir dist
           cat dist/coverage.json
-      - name: Gerar as notas de release
+      - name: Identificar o dump irmão (§2.0)
+        id: irmao
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
+          # §2.0: todo `dados/vAAAA.N` declara o `dump/vAAAA.N` do qual foi
+          # extraído — os dois são cortados no mesmo ato. Separados, o dump
+          # vira arqueologia sem uso: ninguém sabe a que release corresponde.
+          case "$TAG" in
+            dados/v*) echo "ref=dump/${TAG#dados/}" >> "$GITHUB_OUTPUT" ;;
+            *)        echo "ref=" >> "$GITHUB_OUTPUT" ;;
+          esac
+      - name: Gerar as notas de release
+        env:
+          IRMAO: ${{ steps.irmao.outputs.ref }}
+        run: |
+          if [ -n "$IRMAO" ]; then
+            set -- --dump-release "$IRMAO"
+          else
+            set --
+          fi
           uv run --no-project python -m dados.release.cli notes \
             --release "${{ steps.tag.outputs.name }}" \
             --commit "${GITHUB_SHA}" \
+            "$@" \
             --out dist/RELEASE_NOTES.md
           cat dist/RELEASE_NOTES.md
       - name: Publicar — só se a conferência passou
