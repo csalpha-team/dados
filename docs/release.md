@@ -80,6 +80,32 @@ Antes disso, `main` precisa ter sido promovida: PR `main` → `release`, com o
 O dump completo vai no release irmão `dump/v2026.0`, **cortado no mesmo ato**
 (§2.0): separados, o dump vira arqueologia sem uso.
 
+```bash
+pg_dumpall -U "$POSTGRES_USER" --clean --if-exists --no-role-passwords \
+  | zstd -19 -T0 -o dist/postgres_dumpall_v2026.0.sql.zst
+```
+
+### `--no-role-passwords` não é opcional
+
+Sem ela, `pg_dumpall` emite a linha
+
+```sql
+ALTER ROLE postgres WITH SUPERUSER ... PASSWORD 'SCRAM-SHA-256$...';
+```
+
+— o **hash da senha do superusuário**, quebrável offline. Este repositório é
+**público** e o release é imutável (**R3.3**): publicado uma vez, não há como
+apagar. A flag substitui o hash por nada e não atrapalha a restauração, que
+recria os papéis sem senha.
+
+Não é preciso lembrar disso: `verify` varre o conteúdo de todo asset — `.zst`
+descomprimido em fluxo, `.zip` membro a membro — e **recusa** o release se achar
+hash de senha de ROLE, chave privada, AWS access key ou token do GitHub. A
+mensagem diz qual asset, o que foi achado e como corrigir.
+
+Documentação não impede; impede quem lê. Por isso a conferência vive no portão,
+ao lado da que recusa sha256 divergente.
+
 ### 2. No CI, disparado pela tag
 
 `.github/workflows/release.yml` roda com `uv` (a versão do Python vem do

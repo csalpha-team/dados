@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-from dados.release import attestation, coverage, notes
+from dados.release import attestation, coverage, notes, secrets
 
 #: Arquivos que o próprio ferramental gera — nunca são assets atestados.
 #: ``verify`` precisa ignorá-los, ou rodar o job duas vezes acusaria de
@@ -61,6 +61,12 @@ def cmd_verify(args: argparse.Namespace) -> int:
         doc = attestation.load(directory / attestation.ATTESTATION_NAME)
         assets = attestation.verify(doc, directory, ignorar=GERADOS)
     except attestation.AttestationError as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        secrets.exige_limpo(_assets(directory))
+    except secrets.SecretFound as exc:
         print(f"ERRO: {exc}", file=sys.stderr)
         return 1
 
