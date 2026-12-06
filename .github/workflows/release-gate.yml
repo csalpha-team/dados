@@ -37,17 +37,32 @@ jobs:
             exit 1
           fi
           echo "PR vem de main."
-      - name: O merge precisa ser fast-forward
+      - name: release não pode ter conteúdo próprio
         run: |
+          # R5.1 fala de ÁRVORE, não de ancestralidade de commit.
+          #
+          # A promoção usa merge commit (o botão do GitHub não faz fast-forward
+          # puro), então depois da primeira promoção `release` sempre tem um
+          # commit que `main` não contém — e testar `merge-base --is-ancestor`
+          # reprovaria toda promoção a partir da segunda. Foi o que aconteceu
+          # no PR  # 46.
+          #
+          # O invariante certo: a árvore de `release` tem que ser a de ALGUM
+          # commit de `main`. Toda promoção põe em `release` a árvore de `main`;
+          # quem commitar direto em `release` produz uma árvore que não existe
+          # em `main` nenhuma, e é isso que precisa ser recusado.
           git fetch --quiet origin main release
-          if ! git merge-base --is-ancestor origin/release origin/main; then
-            echo "::error::R5.1: 'release' tem commit que 'main' não contém — merge não é fast-forward."
+          arvore_release=$(git rev-parse origin/release^{tree})
+          if ! git log --format=%T origin/main | grep -qx "$arvore_release"; then
+            echo "::error::R5.1: a árvore de 'release' não existe em commit nenhum de 'main'."
+            echo "  árvore de release: $arvore_release"
+            echo "Alguém alterou 'release' por fora da promoção."
             echo "Commits em release e fora de main:"
             git log --oneline origin/main..origin/release
             echo "Nenhum commit próprio, nenhum cherry-pick, nenhum hotfix direto."
             exit 1
           fi
-          echo "Fast-forward possível: release é ancestral de main."
+          echo "release não tem conteúdo próprio: sua árvore é a de um commit de main."
       - name: A árvore resultante é idêntica à de main
         run: |-
           arvore_main=$(git rev-parse origin/main^{tree})
