@@ -82,8 +82,32 @@ O dump completo vai no release irmão `dump/v2026.0`, **cortado no mesmo ato**
 
 ```bash
 pg_dumpall -U "$POSTGRES_USER" --clean --if-exists --no-role-passwords \
-  | zstd -19 -T0 -o dist/postgres_dumpall_v2026.0.sql.zst
+  | zstd -12 -T0 -o dist/postgres_dumpall_v2026.0.sql.zst
 ```
+
+### O nível de compressão é `-12`, e isso foi medido
+
+Medido no banco real em 06/12/2026, sobre os 5,29 GiB de SQL que saem do
+`pg_dumpall`:
+
+| Nível | Tempo | Saída |
+| :--- | ---: | ---: |
+| `-19 -T0` | **>11 min sem terminar**, a 398% de CPU, 61 MB escritos | — |
+| `-12 -T0` | **44 s** | **158 MiB** (2,92%) |
+
+158 MiB é o tamanho que o épico prevê para o asset
+(csalpha-team/csalpha#123 §2.0). O `-19` não compra tamanho nenhum em relação ao
+previsto — só torna impraticável o único passo manual do release.
+
+O tempo é dominado pelo `raw_zone`: 6.375 MB dos 7,1 GB do banco. Quem for
+reavaliar o escopo do dump depois (§9.4 do épico diz que o dump é "o banco")
+começa por aí.
+
+O `dump/v2026.0` publicado saiu com `-12`, não com o que estava documentado: o
+sha256 do arquivo produzido assim é `268e4dca…b7421e`, idêntico ao que a
+atestação do release afirma. Por **R6.2** a identidade do release é o sha256 dos
+assets, não o processo — o asset publicado é legítimo; o comando é que estava
+errado aqui.
 
 ### `--no-role-passwords` não é opcional
 
