@@ -10,6 +10,22 @@ reconstrói o banco. Daí as duas regras que todo o resto serve:
 | **R6.1** | Todo asset produzido fora do CI carrega atestação: autor, data, host e o sha256 afirmado. O job de release confere e **recusa divergência**. |
 | **R6.2** | A identidade de um release é o **sha256 dos seus assets**, nunca a reprodutibilidade do processo. Recortar uma tag não garante o mesmo byte — por isso não se recorta. |
 
+## Onde a linhagem começa
+
+**`dados/v2026.0` é o marco zero.** Não existe release de dados anterior a ele, e
+não será montado nenhum: decidido em 06/12/2026 (dados#35).
+
+O que veio antes é **pré-história não citável**. Os insumos pré-#31 continuam
+recuperáveis do git do `csalpha` — em `59fdb4f4^` e `34dd4256^`, de 01/12/2026 —
+mas não ganham tag, não ganham atestação e nenhum resultado os declara como
+proveniência.
+
+Isto tem um preço, e ele está pago por escrito: **R3.4** ("resultados antigos
+continuam reproduzíveis") passa a valer **a partir do marco zero**, não antes.
+Um número entregue antes de 06/12/2026 não tem release que o sustente — só o
+histórico do git, que é outra coisa: não é imutável do mesmo jeito, nem
+atestado, nem citável.
+
 ## Onde a tag pode nascer
 
 `release` é o **mecanismo de promoção**: um ponteiro revisável, não uma branch de
