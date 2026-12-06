@@ -17,7 +17,16 @@ shapes captured in ``benchmark/``:
   (``quantidade_produzida``, ``valor_producao``, ``comercio_quantidade_produzida``,
   ``comercio_valor_producao``).
 
+- **1 arquivo de fatores** — ``fatores_variacao.json``, lido de
+  ``pa_indexadores_salarios_producao_rural.fatores_variacao``. É o mesmo
+  artefato publicado no pacote da Layer 2: o gerador é reaproveitado de
+  :mod:`dados.export.dump_gold_l2`, então os dois pacotes entregam o arquivo
+  idêntico.
+
 Schemas live in :mod:`dados.export.models`.
+
+Os arquivos são gravados em ``gold_export_l1/`` e empacotados em
+``gold_export_l1.zip``, flat (sem prefixo de diretório dentro do zip).
 """
 
 from __future__ import annotations
@@ -32,6 +41,9 @@ import pandas as pd
 from dotenv import load_dotenv
 from pydantic import BaseModel
 
+from dados.export.dump_gold_l2 import (
+    export_fatores_variacao as _export_fatores_variacao_l2,
+)
 from dados.export.models import (
     SerieRegional,
     VetorAutoconsumo,
@@ -222,28 +234,62 @@ def export_censo_autoconsumo() -> Path:
     return out
 
 
-GENERATORS = (export_flat, export_censo_autoconsumo)
+def export_fatores_variacao() -> Path:
+    """Grava ``fatores_variacao.json`` no pacote do L1.
+
+    Delega ao gerador da Layer 2 para que os dois pacotes publiquem exatamente
+    o mesmo arquivo a partir da mesma consulta.
+    """
+    out = _export_fatores_variacao_l2(OUTPUT_DIR)
+    log.info("export.fatores_variacao", path=str(out))
+    return out
 
 
-def bundle_zip(files: list[Path]) -> Path:
-    if ZIP_PATH.exists():
-        ZIP_PATH.unlink()
-    with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED) as zf:
-        for f in sorted(files):
-            zf.write(f, arcname=f"gold_export_l1/{f.name}")
-    log.info("export.zip", files=len(files), path=str(ZIP_PATH))
-    return ZIP_PATH
+GENERATORS = (export_flat, export_censo_autoconsumo, export_fatores_variacao)
+
+# Arquivos que este flow materializa — usados para limpar o diretório antes de
+# rodar, sem tocar em nada mais que esteja lá.
+GENERATED_FILES = {
+    f"{name}_{metric}.json"
+    for name in (*AMOSTRAL, *CENSUS_FAMILIES)
+    for metric in METRICS
+} | {"censo_autoconsumo.json", "fatores_variacao.json"}
+
+
+def bundle_zip(output_dir: Path | None = None, zip_path: Path | None = None) -> Path:
+    output_dir = OUTPUT_DIR if output_dir is None else output_dir
+    zip_path = ZIP_PATH if zip_path is None else zip_path
+    if zip_path.exists():
+        zip_path.unlink()
+    files = sorted(
+        p
+        for p in output_dir.iterdir()
+        if p.is_file() and not p.name.startswith(".~lock.")
+    )
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in files:
+            zf.write(f, arcname=f.name)
+    log.info("export.zip", files=len(files), path=str(zip_path))
+    return zip_path
+
+
+def _clean_output_dir(output_dir: Path) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for path in output_dir.glob(".~lock.*"):
+        path.unlink()
+    for filename in GENERATED_FILES:
+        path = output_dir / filename
+        if path.exists():
+            path.unlink()
 
 
 def flow() -> None:
     log.info("flow.start", output_dir=str(OUTPUT_DIR))
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     try:
-        produced: list[Path] = []
+        _clean_output_dir(OUTPUT_DIR)
         for gen in GENERATORS:
-            result = gen()
-            produced.extend(result if isinstance(result, list) else [result])
-        bundle_zip(produced)
+            gen()
+        bundle_zip(OUTPUT_DIR, ZIP_PATH)
     except Exception as exc:
         log.exception("flow.error", error=str(exc))
         raise

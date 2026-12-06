@@ -19,4 +19,13 @@ jobs:
       - name: Sync dependencies
         run: uv sync --dev
       - name: Run pre-commit
+        # `no-commit-to-branch` é guarda LOCAL: impede commitar direto na main na
+        # máquina de quem desenvolve. Na CI ele é falso positivo — rodar
+        # --all-files sobre uma árvore conferida não é commitar.
+        #
+        # E quebrava o fluxo de release: a promoção é um PR de `main` para
+        # `release`, então a CI confere `main`, o hook vê a branch proibida e
+        # falha. Sem este SKIP, toda promoção nasce vermelha (§4, §7.2).
+        env:
+          SKIP: no-commit-to-branch
         run: uv run pre-commit run --all-files --show-diff-on-failure
