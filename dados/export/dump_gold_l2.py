@@ -203,6 +203,7 @@ def export_rural_employment_technical_coefficients(
     log.info(
         "export.rural_employment_technical_coefficients", rows=len(df), path=str(out)
     )
+    return out
 
 
 def export_fatores_variacao(output_dir: Path | None = None) -> Path:
