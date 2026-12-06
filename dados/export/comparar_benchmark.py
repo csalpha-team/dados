@@ -46,6 +46,10 @@ REGION_RENAME = {
     "Tucuruí": "Lago de Tucuruí",
 }
 
+# Arquivos do pacote L1 que não são séries regiao->produto->ano e, portanto,
+# ficam de fora da comparação (``fatores_variacao.json`` é regiao->ano->produto).
+IGNORED_FILES = {"fatores_variacao.json"}
+
 # Métricas do leaf de censo_autoconsumo.json.
 AUTOCONSUMO_METRICS = (
     "quantidade_produzida",
@@ -98,7 +102,7 @@ def _records(
 
 
 def _frame(directory: Path, remap_region: bool) -> pd.DataFrame:
-    files = sorted(p for p in directory.glob("*.json"))
+    files = sorted(p for p in directory.glob("*.json") if p.name not in IGNORED_FILES)
     rows: List[tuple] = []
     for p in files:
         rows.extend(_records(p, remap_region))

@@ -16,6 +16,10 @@ from pydantic import BaseModel
 
 _PG_TYPE_MAP: dict[type, str] = {
     int: "BIGINT",
+    # Documento JSON inteiro numa coluna. Usado pela gold de fatores de
+    # variacao, que publica um objeto aninhado por regiao em vez de uma
+    # linha por metrica.
+    dict: "JSONB",
     float: "DOUBLE PRECISION",
     Decimal: "NUMERIC",
     bool: "BOOLEAN",
