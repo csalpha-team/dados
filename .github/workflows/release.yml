@@ -1,0 +1,69 @@
+---
+# Portão de release da trilha A (épico csalpha-team/csalpha#123, §3.6).
+#
+# O release é publicado em DUAS FASES, e é isso que torna "recusa divergência,
+# sem publicar" verdade literal:
+#
+#   1. quem produz os bytes cria o release como RASCUNHO, com os zips e o
+#      attestation.json anexados (`dados/release/cli.py attest`);
+#   2. a tag dispara este job, que recalcula o sha256 de cada asset recebido e
+#      compara com o afirmado. Só se tudo bater o rascunho deixa de ser
+#      rascunho.
+#
+# Divergência falha alto e o release continua rascunho — ninguém baixa bytes
+# que não foram conferidos.
+#
+# Sem `uv sync`: `dados/release/` é stdlib pura, de propósito. A conferência de
+# integridade não pode depender de `pyodbc` compilar.
+name: release
+on:
+  push:
+    tags: [dados/v*, dump/v*]
+permissions:
+  contents: write
+jobs:
+  verificar-e-publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Identificar a tag
+        id: tag
+        run: echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+      - name: Baixar os assets do rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "${{ steps.tag.outputs.name }}" --dir dist
+          echo "Assets recebidos:"
+          ls -la dist
+      - name: Conferir a atestação e calcular o SHA256SUMS (R6.1)
+        run: |
+          python -m dados.release.cli verify \
+            --release "${{ steps.tag.outputs.name }}" \
+            --dir dist
+      - name: Gerar o manifesto de cobertura
+        run: |
+          python -m dados.release.cli coverage \
+            --release "${{ steps.tag.outputs.name }}" \
+            --dir dist
+          cat dist/coverage.json
+      - name: Gerar as notas de release
+        run: |
+          python -m dados.release.cli notes \
+            --release "${{ steps.tag.outputs.name }}" \
+            --commit "${GITHUB_SHA}" \
+            --out dist/RELEASE_NOTES.md
+          cat dist/RELEASE_NOTES.md
+      - name: Publicar — só se a conferência passou
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          gh release upload "${{ steps.tag.outputs.name }}" \
+            dist/SHA256SUMS dist/coverage.json --clobber
+          gh release edit "${{ steps.tag.outputs.name }}" \
+            --draft=false \
+            --notes-file dist/RELEASE_NOTES.md
