@@ -55,3 +55,6 @@ gold_export*
 
 # artefatos locais de exploração
 exploracao_*
+
+# assets de release montados localmente (fase 1) — vão para o Release, nunca para o git
+dist/
