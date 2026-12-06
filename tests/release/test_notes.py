@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from dados.release import notes
 
 
@@ -59,3 +61,71 @@ def test_mudancas_sem_preenchimento_ficam_marcadas():
     assert "[PREENCHER" in notes.render("dados/v2026.0", "abc1234")
     texto = notes.render("dados/v2026.0", "abc1234", mudancas=["PAM e PEVS vão a 2025"])
     assert "PAM e PEVS vão a 2025" in texto and "[PREENCHER" not in texto
+
+
+# --- O portão do placeholder (dados#49) ---------------------------------
+#
+# O `dados/v2026.0` foi publicado com `- [PREENCHER: o que mudou]` nas notas.
+# As notas se editam sem violar R3.3 — não são asset —, mas o portão que
+# recusa sha256 divergente não olhava o texto que publicava.
+
+
+def test_recusa_notas_com_placeholder():
+    texto = notes.render("dados/v2026.0", "abc1234")
+    with pytest.raises(ValueError) as exc:
+        notes.recusa_placeholder(texto)
+    assert "por preencher" in str(exc.value)
+
+
+def test_o_erro_diz_qual_linha_esta_pendente():
+    """Recusar sem dizer onde só transfere o trabalho de adivinhar."""
+    texto = notes.render("dados/v2026.0", "abc1234")
+    with pytest.raises(ValueError) as exc:
+        notes.recusa_placeholder(texto)
+    assert "o que mudou" in str(exc.value)
+    assert "linha " in str(exc.value)
+
+
+def test_aceita_notas_preenchidas():
+    texto = notes.render("dados/v2026.0", "abc1234", mudancas=["PAM e PEVS vão a 2025"])
+    notes.recusa_placeholder(texto)  # não levanta
+
+
+def test_o_portao_tambem_pega_o_motivo_da_substituicao():
+    """Marcar como substituído sem motivo é meia informação."""
+    texto = notes.render(
+        "dados/v2026.0",
+        "abc1234",
+        mudancas=["x"],
+        substituido_por="dados/v2026.1",
+    )
+    with pytest.raises(ValueError) as exc:
+        notes.recusa_placeholder(texto)
+    assert "motivo" in str(exc.value)
+
+
+def test_mudancas_texto_entra_verbatim():
+    """Prosa de várias linhas não vira lista de bullets."""
+    texto = notes.render(
+        "dados/v2026.0",
+        "abc1234",
+        mudancas_texto="Séries anuais a 2025 (#31).\n\nCoeficientes do Censo 2017 (#30).",
+    )
+    assert "Séries anuais a 2025 (#31)." in texto
+    assert "Coeficientes do Censo 2017 (#30)." in texto
+    assert "- Séries" not in texto
+    notes.recusa_placeholder(texto)
+
+
+def test_mudancas_texto_tem_precedencia_sobre_a_lista():
+    texto = notes.render(
+        "dados/v2026.0", "abc1234", mudancas=["lista"], mudancas_texto="prosa"
+    )
+    assert "prosa" in texto and "- lista" not in texto
+
+
+def test_mudancas_texto_em_branco_nao_passa_por_preenchido():
+    """Arquivo vazio não é resposta: cai no placeholder e o portão recusa."""
+    texto = notes.render("dados/v2026.0", "abc1234", mudancas_texto="   \n\n  ")
+    with pytest.raises(ValueError):
+        notes.recusa_placeholder(texto)
