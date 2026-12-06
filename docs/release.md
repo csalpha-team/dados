@@ -10,6 +10,43 @@ reconstrói o banco. Daí as duas regras que todo o resto serve:
 | **R6.1** | Todo asset produzido fora do CI carrega atestação: autor, data, host e o sha256 afirmado. O job de release confere e **recusa divergência**. |
 | **R6.2** | A identidade de um release é o **sha256 dos seus assets**, nunca a reprodutibilidade do processo. Recortar uma tag não garante o mesmo byte — por isso não se recorta. |
 
+## Onde a tag pode nascer
+
+`release` é o **mecanismo de promoção**: um ponteiro revisável, não uma branch de
+trabalho. A tag `dados/vAAAA.N` é imutável e sai **sobre um commit de `release`**
+(§4) — nunca direto de `main`, nunca de uma branch de trabalho.
+
+| Ref | Papel | Regra |
+| :--- | :--- | :--- |
+| `feature/*` | trabalho em curso | livre |
+| `main` | integração | PR + CI verde |
+| `release` | portão de promoção | protegida; só recebe PR de `main`; uma aprovação de quem não abriu o PR (**R4.6**) |
+| `dados/vAAAA.N` | identidade do release de dados | tag imutável sobre commit de `release` |
+| `dump/vAAAA.N` | identidade do dump | idem, cortada no mesmo ato |
+
+A alternativa — environment protegido, cortando a tag direto de `main` — foi
+descartada de propósito: a branch deixa o time revisar o **diff do release como
+diff**, e não só aprovar um botão.
+
+### R5.1, imposta por CI
+
+> `release` nunca altera a árvore de código. Só recebe merge em que `main` já
+> contém tudo — fast-forward, ou merge commit cuja árvore é idêntica à de `main`.
+> Sem commits próprios, sem cherry-pick, sem hotfix direto.
+
+`release-gate.yml` recusa, em PR para `release`: head que não é `main`; merge que
+não é fast-forward; e árvore diferente da de `main`. A proteção de branch do
+GitHub não sabe expressar essas três — por isso são job, e o job é *required
+status check*.
+
+**Por quê.** A run promovida é conferida contra os bytes dos `.py` em disco.
+Qualquer diff de código introduzido no merge mudaria o `code_hash`, e a tag
+estaria carimbando uma run que não corresponde ao commit taggeado.
+
+E `release.yml` recusa, antes de conferir byte nenhum, uma tag cujo commit não
+seja alcançável a partir de `release`. Sem essa checagem o portão inteiro seria
+contornável: bastaria taggear um commit qualquer.
+
 ## Duas fases
 
 A publicação é em duas fases de propósito: é o que faz "recusa sem publicar"
@@ -31,10 +68,14 @@ mkdir -p dist && cp gold_export_l1.zip gold_export_l2.zip dist/
 uv run --no-project python -m dados.release.cli attest \
   --release dados/v2026.0 --dir dist --author "Seu Nome"
 
-# cria o release como RASCUNHO, com os assets e a atestação
-gh release create dados/v2026.0 --draft --title dados/v2026.0 \
+# cria o release como RASCUNHO, com os assets e a atestação,
+# apontando para o commit de `release` (a tag não nasce de main)
+gh release create dados/v2026.0 --draft --title dados/v2026.0 --target release \
   dist/gold_export_l1.zip dist/gold_export_l2.zip dist/attestation.json
 ```
+
+Antes disso, `main` precisa ter sido promovida: PR `main` → `release`, com o
+`release-gate` verde e a aprovação de outra pessoa (**R4.6**).
 
 O dump completo vai no release irmão `dump/v2026.0`, **cortado no mesmo ato**
 (§2.0): separados, o dump vira arqueologia sem uso.
