@@ -26,7 +26,7 @@
 name: release
 on:
   push:
-    tags: [dados/v*, dump/v*]
+    tags: [dados/v*, dump/v*, ensaio/v*]
 permissions:
   contents: write
 jobs:
@@ -38,6 +38,18 @@ jobs:
           fetch-depth: 0
       - name: A tag precisa estar sobre `release` (§4, §7.2)
         run: |
+          # A linhagem `ensaio/` e isenta desta checagem, de proposito
+          # (dados#40). O ensaio existe para ser barato: se exigisse um ciclo
+          # de promocao main -> release, ninguem o rodaria — e foi justamente
+          # pular o ensaio que produziu as issues 43, 44, 45, 47, 48 e 49.
+          # A promocao nao deixa de ser exercitada: o release-gate.yml a roda
+          # em todo PR para `release`.
+          case "${GITHUB_REF#refs/tags/}" in
+            ensaio/v*)
+              echo "Linhagem de ensaio: isenta do portao de promocao (dados#40)."
+              exit 0
+              ;;
+          esac
           git fetch --quiet origin release
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/release; then
             echo "::error::A tag aponta para commit não alcançável a partir de 'release'."

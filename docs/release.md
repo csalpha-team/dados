@@ -28,6 +28,70 @@ A alternativa — environment protegido, cortando a tag direto de `main` — foi
 descartada de propósito: a branch deixa o time revisar o **diff do release como
 diff**, e não só aprovar um botão.
 
+## A linhagem de ensaio: `ensaio/vN`
+
+`ensaio/vN` é uma linhagem **descartável e não citável**, para exercitar o
+portão sem gastar uma tag real (dados#40).
+
+| | |
+| :--- | :--- |
+| **Citável** | não — nenhum resultado a declara como proveniência |
+| **Consumo pelo `csalpha`** | proibido |
+| **Apagável** | **sim**, e é o único lugar do repositório onde isso vale |
+| **Conteúdo** | assets sintéticos; nunca dado real |
+| **Portão de promoção (§4)** | **isenta** — a tag sai de `main` |
+| **Resto do portão** | igual ao real: atestação, sha256, varredura de credencial, cobertura, notas |
+
+### Por que ela é apagável, se **R3.3** diz que release publicado não se apaga
+
+Porque **R3.3 protege quem cita**. Um release citável não se apaga porque alguém
+depende dele para reproduzir o que entregou. `ensaio/` declara, no nome e aqui,
+que **ninguém depende dele** — e é essa declaração, não a vontade de quem apaga,
+que abre a exceção. Fora de `ensaio/`, a regra vale inteira.
+
+### Por que ela é isenta do portão de promoção
+
+Porque o ensaio precisa ser **barato**. Se exigisse um ciclo `main` → `release`
+com aprovação, ninguém o rodaria — e foi exatamente pular o ensaio que produziu
+#43, #44, #45, #47, #48 e #49, incluindo a quase-publicação do hash da senha do
+superusuário.
+
+A promoção não deixa de ser exercitada: o `release-gate.yml` a roda em **todo**
+PR para `release`. O que o ensaio exercita é o outro portão — o que confere
+bytes e publica.
+
+### Como rodar um
+
+```bash
+# 1. asset sintético, e a seção "o que mudou"
+mkdir -p dist/ensaio && echo "ensaio" > dist/ensaio/exemplo.json
+printf 'Ensaio do portão. Sem dado real.\n' > docs/release-notes/ensaio-v1.md
+
+uv run --no-project python -m dados.release.cli attest \
+  --release ensaio/v1 --dir dist/ensaio --author "Seu Nome"
+
+gh release create ensaio/v1 --draft --title ensaio/v1 --target main \
+  dist/ensaio/exemplo.json dist/ensaio/attestation.json
+
+# 2. a tag dispara o mesmo job do release real
+git tag ensaio/v1 && git push origin ensaio/v1
+```
+
+Para exercitar a marcação de **substituído** (**R3.3**/**R3.4**), publique
+`ensaio/v2` e regere as notas de `ensaio/v1`:
+
+```bash
+uv run --no-project python -m dados.release.cli notes \
+  --release ensaio/v1 --commit <sha> \
+  --mudancas-de docs/release-notes/ensaio-v1.md \
+  --substituido-por ensaio/v2 --motivo "ensaio da marcação de substituído" \
+  --out /tmp/notas.md
+gh release edit ensaio/v1 --notes-file /tmp/notas.md
+```
+
+O release substituído **continua baixável**: a marcação é texto nas notas, não
+remoção de asset.
+
 ### R5.1, imposta por CI
 
 > `release` nunca altera a árvore de código. Só recebe merge em que `main` já

@@ -6,6 +6,7 @@ Um arquivo por tag, nomeado pela tag com `/` trocado por `-`:
 | :--- | :--- |
 | `dados/v2026.1` | `docs/release-notes/dados-v2026.1.md` |
 | `dump/v2026.1` | `docs/release-notes/dump-v2026.1.md` |
+| `ensaio/v1` | `docs/release-notes/ensaio-v1.md` |
 
 O conteúdo entra **verbatim** na seção *"O que mudou"* das notas — prosa ou
 lista, como estiver escrito aqui.
