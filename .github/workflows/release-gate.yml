@@ -1,0 +1,61 @@
+---
+# Portão da branch `release` (épico csalpha-team/csalpha#123, §4 e §4.1).
+#
+# `release` é o **mecanismo de promoção**: um ponteiro revisável, não uma branch
+# de trabalho. A alternativa — environment protegido, cortando a tag direto de
+# `main` — foi descartada de propósito, porque a branch deixa o time revisar o
+# **diff do release como diff**, e não só aprovar um botão.
+#
+# Este job impõe R5.1, que a proteção de branch do GitHub não sabe expressar:
+#
+#   `release` nunca altera a árvore de código. Só recebe merge em que `main` já
+#   contém tudo — fast-forward, ou merge commit cuja árvore é idêntica à de
+#   `main`. Sem commits próprios, sem cherry-pick, sem hotfix direto.
+#
+# Por quê: a run promovida é conferida contra os bytes dos `.py` em disco.
+# Qualquer diff de código introduzido no merge mudaria o `code_hash`, e a tag
+# estaria carimbando uma run que não corresponde ao commit taggeado.
+name: release-gate
+on:
+  pull_request:
+    branches: [release]
+jobs:
+  r5-1:
+    name: R5.1 — release não altera a árvore
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Só recebe PR de main
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [ "$HEAD_REF" != "main" ]; then
+            echo "::error::R5.1: 'release' só recebe PR de 'main'; este veio de '$HEAD_REF'."
+            echo "Promoção é ponteiro, não trabalho: integre em 'main' primeiro."
+            exit 1
+          fi
+          echo "PR vem de main."
+      - name: O merge precisa ser fast-forward
+        run: |
+          git fetch --quiet origin main release
+          if ! git merge-base --is-ancestor origin/release origin/main; then
+            echo "::error::R5.1: 'release' tem commit que 'main' não contém — merge não é fast-forward."
+            echo "Commits em release e fora de main:"
+            git log --oneline origin/main..origin/release
+            echo "Nenhum commit próprio, nenhum cherry-pick, nenhum hotfix direto."
+            exit 1
+          fi
+          echo "Fast-forward possível: release é ancestral de main."
+      - name: A árvore resultante é idêntica à de main
+        run: |-
+          arvore_main=$(git rev-parse origin/main^{tree})
+          arvore_head=$(git rev-parse "${{ github.event.pull_request.head.sha }}^{tree}")
+          if [ "$arvore_main" != "$arvore_head" ]; then
+            echo "::error::R5.1: a árvore do PR não é a de main."
+            echo "  main: $arvore_main"
+            echo "  head: $arvore_head"
+            exit 1
+          fi
+          echo "Árvore idêntica à de main: $arvore_main"
